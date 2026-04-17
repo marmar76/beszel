@@ -8,9 +8,17 @@ RUN go mod download
 # Copy source files
 COPY . ./
 
-# Build
+# Build static, stripped binary
 ARG TARGETOS TARGETARCH
-RUN CGO_ENABLED=0 GOGC=75 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -ldflags "-w -s" -o /agent ./internal/cmd/agent
+ENV CGO_ENABLED=0
+ENV GOFLAGS="-trimpath -buildvcs=false"
+
+RUN GOGC=75 \
+    GOOS=$TARGETOS GOARCH=$TARGETARCH \
+    go build \
+      -ldflags="-s -w" \
+      -o /agent \
+      ./internal/cmd/agent
 
 RUN rm -rf /tmp/*
 
@@ -20,11 +28,13 @@ RUN rm -rf /tmp/*
 FROM scratch
 COPY --from=builder /agent /agent
 
+# Build static, stripped binary
+
 # this is so we don't need to create the /tmp directory in the scratch container
 COPY --from=builder /tmp /tmp
 
 # AMD GPU name lookup (used by agent on Linux when /usr/share/libdrm/amdgpu.ids is read)
-COPY --from=builder /app/agent/test-data/amdgpu.ids /usr/share/libdrm/amdgpu.ids
+# COPY --from=builder /app/agent/test-data/amdgpu.ids /usr/share/libdrm/amdgpu.ids
 
 # Ensure data persistence across container recreations
 VOLUME ["/var/lib/beszel-agent"]
